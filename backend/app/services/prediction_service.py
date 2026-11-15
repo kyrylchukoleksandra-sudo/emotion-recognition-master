@@ -5,7 +5,7 @@ model inference, feature fusion, and database persistence.
 
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple, Union
 
 import cv2
 import numpy as np
@@ -34,79 +34,112 @@ class PredictionOrchestratorService:
         image_name: str = "upload.jpg",
         save_to_db: bool = True,
         is_public: bool = False,
-    ) -> Tuple[EmotionPredictionResponse, np.ndarray]:
+        user_id: Optional[int] = None,
+        process_all_faces: bool = False,
+    ) -> Union[
+        Tuple[EmotionPredictionResponse, np.ndarray],
+        List[Tuple[EmotionPredictionResponse, np.ndarray]],
+    ]:
         """
         Executes end-to-end emotion recognition pipeline on raw image bytes.
+- Якщо process_all_faces=False: обирає одне найбільше обличчя (для фото).
+- Якщо process_all_faces=True: обробляє всі знайдені обличчя на кадрі (для вебкамери/відео).
         """
-        # 1. Декодування байтів у RGB
         nparr = np.frombuffer(image_bytes, np.uint8)
         bgr_img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
         if bgr_img is None:
             raise ValueError("Could not decode image bytes.")
         rgb_img = cv2.cvtColor(bgr_img, cv2.COLOR_BGR2RGB)
 
-        # 2. Детекція точок обличчя через MediaPipe (face_landmarker.task)
-        with FaceLandmarkDetector(model_path=settings.FACE_LANDMARKER_PATH) as detector:
-            detection_res = detector.process_frame(rgb_img, target_size=(224, 224))
+        max_faces_to_detect = 10 if process_all_faces else 1
 
-        # 3. Витягування 61-вимірного вектора FACS
-        mimic_features = extract_geometric_features(
-            landmarks_norm=detection_res.landmarks_normalized,
-            blendshapes=detection_res.blendshapes,
-        )
+        with FaceLandmarkDetector(
+            model_path=settings.FACE_LANDMARKER_PATH, num_faces=max_faces_to_detect
+        ) as detector:
+            faces = detector.process_frame_multi(rgb_img, target_size=(224, 224))
 
-        # 4. Препроцесинг кропу обличчя
-        preprocessed = preprocess_camera_face(detection_res.aligned_face, color_order="RGB")
+            if not faces:
+                raise ValueError("No valid face detected in the frame.")
 
-        # 5. Інференс нейромережі classifier_v3.onnx
-        prediction = self.predictor.predict(
-            face_image=preprocessed.image,
-            geom_vector=mimic_features.feature_vector,
-        )
-
-        # 6. Злиття векторів (модуль 3.9 -> 1021-d)
-        fused_res = fuse_feature_vectors(
-            visual_embedding=prediction.visual_embedding,
-            geometric_vector=mimic_features.feature_vector,
-        )
-
-        similar_faces = []
-
-        if self.db is not None:
-            repo = FeatureRepository(self.db)
-
-            # 7. Шукаємо схожі вектори в pgvector ДО або ПОСЛЯ збереження
-            # (беремо 5 найближчих збігів за косинусною відстанню)
-            if hasattr(repo, "search_similar_faces"):
-                similar_faces = repo.search_similar_faces(
-                    fused_vector=fused_res.fused_vector,
-                    top_k=5,
-                    only_public=False,  # Встановіть True, якщо шукати лише серед публічних
+            if not process_all_faces:
+                detection_res = max(
+                    faces, key=lambda f: f.bounding_box[2] * f.bounding_box[3]
                 )
+                faces_to_process = [detection_res]
+            else:
+                faces_to_process = faces
 
-            # 8. Збереження у базу даних PostgreSQL (pgvector)
-            if save_to_db:
-                repo.save_feature_record(
-                    image_name=image_name,
-                    emotion_label=prediction.dominant_emotion,
-                    fused_vector=fused_res.fused_vector,
-                    confidence=prediction.confidence,
-                    valence=prediction.valence,
-                    arousal=prediction.arousal,
-                    is_public=is_public,
-                    metadata_json=mimic_features.raw_metrics,
-                )
+        results = []
 
-        response = EmotionPredictionResponse(
-            dominant_emotion=prediction.dominant_emotion,
-            confidence=prediction.confidence,
-            probabilities=prediction.probabilities,
-            valence=prediction.valence,
-            arousal=prediction.arousal,
-            bounding_box=list(detection_res.bounding_box),
-            fused_vector_dim=fused_res.total_dim,
-            execution_provider=prediction.execution_provider,
-            similar_faces=similar_faces,  # 👈 
-        )
+        for detection_res in faces_to_process:
+            mimic_features = extract_geometric_features(
+                landmarks_norm=detection_res.landmarks_normalized,
+                blendshapes=detection_res.blendshapes,
+            )
 
-        return response, fused_res.fused_vector
+            preprocessed = preprocess_camera_face(
+                detection_res.aligned_face, color_order="RGB"
+            )
+
+            prediction = self.predictor.predict(
+                face_image=preprocessed.image,
+                geom_vector=mimic_features.feature_vector,
+            )
+
+            fused_res = fuse_feature_vectors(
+                visual_embedding=prediction.visual_embedding,
+                geometric_vector=mimic_features.feature_vector,
+            )
+
+            similar_faces = []
+
+            if self.db is not None:
+                repo = FeatureRepository(self.db)
+
+                if hasattr(repo, "search_similar_faces"):
+                    similar_faces = repo.search_similar_faces(
+                        fused_vector=fused_res.fused_vector,
+                        top_k=5,
+                        only_public=False,
+                    )
+
+                if save_to_db:
+                    repo.save_feature_record(
+                        image_name=image_name,
+                        emotion_label=prediction.dominant_emotion,
+                        fused_vector=fused_res.fused_vector,
+                        confidence=prediction.confidence,
+                        valence=prediction.valence,
+                        arousal=prediction.arousal,
+                        is_public=is_public,
+                        user_id=user_id,
+                        metadata_json=mimic_features.raw_metrics,
+                    )
+
+            # Безпечне приведення numpy-масиву landmarks до Python list
+            landmarks_list = (
+                detection_res.landmarks_normalized.tolist()
+                if hasattr(detection_res.landmarks_normalized, "tolist")
+                else detection_res.landmarks_normalized
+            )
+
+            response = EmotionPredictionResponse(
+                dominant_emotion=prediction.dominant_emotion,
+                confidence=prediction.confidence,
+                probabilities=prediction.probabilities,
+                valence=prediction.valence,
+                arousal=prediction.arousal,
+                bounding_box=list(detection_res.bounding_box),
+                fused_vector_dim=fused_res.total_dim,
+                execution_provider=prediction.execution_provider,
+                similar_faces=similar_faces,
+                # 💡 Передаємо XAI дані у відповідь API
+                landmarks=landmarks_list,
+                blendshapes=detection_res.blendshapes,
+            )
+            results.append((response, fused_res.fused_vector))
+
+        if not process_all_faces:
+            return results[0]
+
+        return results

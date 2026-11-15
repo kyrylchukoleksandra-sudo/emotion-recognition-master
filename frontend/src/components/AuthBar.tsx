@@ -13,13 +13,17 @@ interface AuthBarProps {
   user: UserProfile | null;
   onLoginSuccess: (user: UserProfile, token: string) => void;
   onLogout: () => void;
+  theme?: 'light' | 'dark';
 }
 
-export const AuthBar: React.FC<AuthBarProps> = ({
+export const AuthAuthBar: React.FC<AuthBarProps> = ({
   user,
   onLoginSuccess,
   onLogout,
+  theme = 'dark',
 }) => {
+  const isDark = theme === 'dark';
+
   const handleGoogleSuccess = async (credentialResponse: any) => {
     try {
       const response = await fetch('http://localhost:8000/api/v1/auth/google', {
@@ -42,28 +46,28 @@ export const AuthBar: React.FC<AuthBarProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'flex-end',
-        backgroundColor: '#FFFFFF',
-        padding: '12px 24px',
-        borderRadius: '16px',
-        boxShadow: '0 4px 20px rgba(180, 160, 150, 0.08)',
-        border: '1px solid #f0e6e1',
-        marginBottom: '24px',
       }}
     >
       {/* User Status / Login */}
       <div>
         {user ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
             <img
               src={user.picture}
               alt={user.name}
-              style={{ width: '36px', height: '36px', borderRadius: '50%' }}
+              style={{ 
+                width: '38px', 
+                height: '38px', 
+                borderRadius: '50%',
+                border: isDark ? '2px solid rgba(168, 85, 247, 0.4)' : '2px solid #b279a7',
+                objectFit: 'cover',
+              }}
             />
             <div style={{ textAlign: 'left' }}>
-              <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#4a403a' }}>
+              <div style={{ fontSize: '13px', fontWeight: 700, color: isDark ? '#f3f4f6' : '#4a403a' }}>
                 {user.name} {user.role === 'admin' && '👑 (Admin)'}
               </div>
-              <div style={{ fontSize: '11px', color: '#a0938a' }}>{user.email}</div>
+              <div style={{ fontSize: '11px', color: isDark ? '#9ca3af' : '#a0938a', fontWeight: 500 }}>{user.email}</div>
             </div>
             <button
               onClick={() => {
@@ -71,27 +75,34 @@ export const AuthBar: React.FC<AuthBarProps> = ({
                 onLogout();
               }}
               style={{
-                padding: '6px 14px',
-                backgroundColor: '#f7d6d0',
-                color: '#c96f68',
-                border: 'none',
-                borderRadius: '10px',
+                padding: '8px 16px',
+                backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#f7d6d0',
+                color: isDark ? '#f87171' : '#c96f68',
+                border: isDark ? '1px solid rgba(239, 68, 68, 0.3)' : 'none',
+                borderRadius: '12px',
                 fontSize: '12px',
-                fontWeight: 'bold',
+                fontWeight: 700,
                 cursor: 'pointer',
+                transition: 'all 0.3s ease',
               }}
             >
               Sign Out
             </button>
           </div>
         ) : (
-          <GoogleLogin
-            onSuccess={handleGoogleSuccess}
-            onError={() => console.log('Login Failed')}
-            useOneTap
-          />
+          <div style={{ display: 'flex', alignItems: 'center' }}>
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={() => console.log('Login Failed')}
+              useOneTap
+              theme={isDark ? 'filled_black' : 'outline'}
+              shape="pill"
+            />
+          </div>
         )}
       </div>
     </div>
   );
 };
+
+export { AuthAuthBar as AuthBar };

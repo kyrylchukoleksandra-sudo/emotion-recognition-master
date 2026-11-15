@@ -30,8 +30,18 @@ class EmotionPredictionResponse(BaseModel):
     fused_vector_dim: int = Field(..., description="Dimension of the fused feature vector")
     execution_provider: str = Field(..., description="Inference runtime provider (e.g., CPU/CUDA)")
     
-    # 💡 Обов'язково додаємо масив схожих облич
+    # Масив схожих облич
     similar_faces: Optional[List[SimilarFaceResult]] = Field(default_factory=list)
+
+    # 💡 XAI поля для передачі координат ліній/точок обличчя та мімічних активацій
+    landmarks: Optional[List[List[float]]] = Field(
+        default=None, 
+        description="Facial landmarks coordinates (MediaPipe Face Mesh points)"
+    )
+    blendshapes: Optional[Dict[str, float]] = Field(
+        default=None, 
+        description="FACS facial expression blendshape coefficients for muscle activation"
+    )
 
 
 class SimilarFeatureResult(BaseModel):

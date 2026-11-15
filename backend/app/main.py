@@ -10,6 +10,7 @@ from backend.app.core.config import settings
 from backend.app.db import models
 from backend.app.db.session import Base, engine
 from backend.app.ml.landmarks.errors import LandmarkExtractionError, NoFaceDetectedError
+from backend.app.api.auth import router as auth_router
 
 # 1. Initialize FastAPI application instance ONCE
 app = FastAPI(
@@ -46,7 +47,7 @@ async def face_detection_exception_handler(request: Request, exc: Exception):
 app.include_router(health_router, prefix="/api/v1", tags=["Health"])
 app.include_router(predictions_router, prefix="/api/v1", tags=["Predictions & Uploads"])
 app.include_router(features_router, prefix="/api/v1", tags=["Features & Search"])
-# app.include_router(auth_router, prefix="/api/v1", tags=["Authentication"])
+app.include_router(auth_router, prefix="/api/v1", tags=["Authentication"])
 
 
 @app.get("/", tags=["Root"])

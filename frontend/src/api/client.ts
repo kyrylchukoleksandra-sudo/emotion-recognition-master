@@ -7,6 +7,14 @@ import {
 const API_BASE_URL = 'http://localhost:8000/api/v1';
 
 /**
+ * Допоміжна функція для отримання заголовка авторизації з localStorage
+ */
+function getAuthHeaders(): Record<string, string> {
+  const token = localStorage.getItem('token') || localStorage.getItem('access_token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/**
  * Надсилає зображення або стоп-кадр на бекенд для розпізнавання емоцій
  */
 export async function predictEmotion(
@@ -17,6 +25,7 @@ export async function predictEmotion(
 
   const response = await fetch(`${API_BASE_URL}/predict`, {
     method: 'POST',
+    headers: getAuthHeaders(),
     body: formData,
   });
 
@@ -39,6 +48,7 @@ export async function getLandmarks(imageBlob: Blob): Promise<LandmarkResponse> {
 
   const response = await fetch(`${API_BASE_URL}/landmarks`, {
     method: 'POST',
+    headers: getAuthHeaders(),
     body: formData,
   });
 
@@ -64,6 +74,7 @@ export async function searchSimilarFaces(
 
   const response = await fetch(`${API_BASE_URL}/search?top_k=${topK}`, {
     method: 'POST',
+    headers: getAuthHeaders(),
     body: formData,
   });
 

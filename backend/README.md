@@ -70,6 +70,7 @@ Start the development server using `uvicorn`:
 ./myenv/bin/python -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
 
 ```
+./myenv/bin/pip install retina-face tf-keras
 
 Once running, access the interactive API documentation:
 

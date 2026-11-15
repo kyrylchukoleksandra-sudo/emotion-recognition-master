@@ -89,7 +89,7 @@ old/fer2013_processed/
 
 # Note: Keeping ONNX models and MediaPipe task files in source control if needed,
 # but ignoring temporary / evaluation outputs:
-artifacts/reports/
+
 data_reports/
 *.log
 

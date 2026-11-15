@@ -4,12 +4,16 @@ import { EmotionPredictionResponse, AnalyticsFrameData } from '../types/predicti
 interface ReportExportProps {
   currentPrediction: EmotionPredictionResponse | null;
   history: AnalyticsFrameData[];
+  theme?: 'light' | 'dark';
 }
 
 export const ReportExport: React.FC<ReportExportProps> = ({
   currentPrediction,
   history,
+  theme = 'dark',
 }) => {
+  const isDark = theme === 'dark';
+
   // Download session analytics as JSON
   const exportToJSON = () => {
     const reportData = {
@@ -91,16 +95,24 @@ export const ReportExport: React.FC<ReportExportProps> = ({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '12px',
-        backgroundColor: '#1E1E1E',
-        padding: '20px',
-        borderRadius: '12px',
-        color: '#FFF',
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.3)',
+        gap: '16px',
+        backgroundColor: isDark ? 'rgba(13, 17, 28, 0.75)' : 'rgba(255, 255, 255, 0.85)',
+        backdropFilter: 'blur(20px)',
+        padding: '24px',
+        borderRadius: '24px',
+        color: isDark ? '#f3f4f6' : '#4a403a',
+        boxShadow: isDark 
+          ? '0 25px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(168, 85, 247, 0.08), inset 0 1px 0 rgba(255,255,255,0.08)' 
+          : '0 20px 40px rgba(180, 160, 150, 0.12)',
+        border: isDark ? '1px solid rgba(168, 85, 247, 0.25)' : '1px solid rgba(255, 255, 255, 0.9)',
+        width: '100%',
+        maxWidth: '380px',
+        boxSizing: 'border-box',
+        transition: 'all 0.4s ease',
       }}
     >
-      <div style={{ fontSize: '15px', fontWeight: 'bold' }}>
-        Export Analytics & Reports
+      <div style={{ fontSize: '16px', fontWeight: 800, color: isDark ? '#f3f4f6' : '#4a403a' }}>
+        Export Analytics & Reports 📊
       </div>
 
       <div style={{ display: 'flex', gap: '10px' }}>
@@ -108,15 +120,18 @@ export const ReportExport: React.FC<ReportExportProps> = ({
           onClick={exportToJSON}
           disabled={!currentPrediction && history.length === 0}
           style={{
-            padding: '8px 16px',
-            backgroundColor: '#0066FF',
-            color: '#FFF',
+            flex: 1,
+            padding: '12px 14px',
+            backgroundColor: isDark ? '#3b82f6' : '#1d4ed8',
+            color: '#FFFFFF',
             border: 'none',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontWeight: 'bold',
+            borderRadius: '12px',
+            cursor: !currentPrediction && history.length === 0 ? 'not-allowed' : 'pointer',
+            fontWeight: 700,
             fontSize: '13px',
-            opacity: !currentPrediction && history.length === 0 ? 0.5 : 1,
+            opacity: !currentPrediction && history.length === 0 ? 0.4 : 1,
+            boxShadow: isDark ? '0 0 15px rgba(59, 130, 246, 0.3)' : '0 4px 12px rgba(29, 78, 216, 0.2)',
+            transition: 'all 0.3s ease',
           }}
         >
           Export JSON
@@ -126,18 +141,21 @@ export const ReportExport: React.FC<ReportExportProps> = ({
           onClick={exportToCSV}
           disabled={history.length === 0}
           style={{
-            padding: '8px 16px',
-            backgroundColor: '#28A745',
-            color: '#FFF',
+            flex: 1,
+            padding: '12px 14px',
+            backgroundColor: isDark ? '#10b981' : '#15803d',
+            color: '#FFFFFF',
             border: 'none',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontWeight: 'bold',
+            borderRadius: '12px',
+            cursor: history.length === 0 ? 'not-allowed' : 'pointer',
+            fontWeight: 700,
             fontSize: '13px',
-            opacity: history.length === 0 ? 0.5 : 1,
+            opacity: history.length === 0 ? 0.4 : 1,
+            boxShadow: isDark ? '0 0 15px rgba(16, 185, 129, 0.3)' : '0 4px 12px rgba(21, 128, 61, 0.2)',
+            transition: 'all 0.3s ease',
           }}
         >
-          Export CSV Summary
+          Export CSV
         </button>
       </div>
     </div>

@@ -3,12 +3,16 @@ import React, { useState, useEffect } from 'react';
 interface ImageUploadProps {
   isPublicConsent: boolean;
   onAnalysisComplete?: (results: any) => void;
+  theme?: 'light' | 'dark';
 }
 
 export const ImageUpload: React.FC<ImageUploadProps> = ({
   isPublicConsent,
   onAnalysisComplete,
+  theme = 'dark',
 }) => {
+  const isDark = theme === 'dark';
+
   const [selectedFiles, setSelectedFiles] = useState<FileList | null>(null);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
@@ -92,33 +96,50 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
   return (
     <div
       style={{
-        backgroundColor: '#FFFFFF',
-        borderRadius: '20px',
-        padding: '24px',
-        boxShadow: '0 4px 20px rgba(180, 160, 150, 0.08)',
-        border: '1px solid #f0e6e1',
+        backgroundColor: isDark ? 'rgba(13, 17, 28, 0.75)' : 'rgba(255, 255, 255, 0.85)',
+        backdropFilter: 'blur(20px)',
+        borderRadius: '24px',
+        padding: '28px',
+        boxShadow: isDark 
+          ? '0 25px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(168, 85, 247, 0.08), inset 0 1px 0 rgba(255,255,255,0.08)' 
+          : '0 20px 40px rgba(180, 160, 150, 0.12)',
+        border: isDark ? '1px solid rgba(168, 85, 247, 0.25)' : '1px solid rgba(255, 255, 255, 0.9)',
+        transition: 'all 0.4s ease',
       }}
     >
-      <h3 style={{ margin: '0 0 12px 0', color: '#6e625a', fontSize: '18px' }}>
+      <h3 style={{ margin: '0 0 8px 0', color: isDark ? '#f3f4f6' : '#4a403a', fontSize: '20px', fontWeight: 800 }}>
         Batch Image Upload 📸
       </h3>
-      <p style={{ margin: '0 0 20px 0', fontSize: '13px', color: '#a0938a' }}>
+      <p style={{ margin: '0 0 20px 0', fontSize: '13px', color: isDark ? '#9ca3af' : '#9e8c83', fontWeight: 500 }}>
         Upload single or multiple images for emotion analysis and feature indexing.
       </p>
 
-      <input
-        type="file"
-        multiple
-        accept="image/*"
-        onChange={handleFileChange}
+      {/* Стилізований інпут файлів */}
+      <div
         style={{
-          marginBottom: '16px',
-          display: 'block',
-          width: '100%',
-          fontSize: '13px',
-          color: '#6e625a',
+          border: isDark ? '2px dashed rgba(168, 85, 247, 0.3)' : '2px dashed #d2b4c8',
+          borderRadius: '16px',
+          padding: '20px',
+          textAlign: 'center',
+          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(252, 248, 246, 0.5)',
+          marginBottom: '20px',
+          transition: 'all 0.3s ease',
         }}
-      />
+      >
+        <input
+          type="file"
+          multiple
+          accept="image/*"
+          onChange={handleFileChange}
+          style={{
+            display: 'block',
+            width: '100%',
+            fontSize: '13px',
+            color: isDark ? '#9ca3af' : '#6e625a',
+            cursor: 'pointer',
+          }}
+        />
+      </div>
 
       {/* Image Preview Grid */}
       {previewUrls.length > 0 && (
@@ -126,8 +147,8 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))',
-            gap: '10px',
-            marginBottom: '16px',
+            gap: '12px',
+            marginBottom: '20px',
           }}
         >
           {previewUrls.map((url, idx) => (
@@ -139,8 +160,9 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                 width: '100%',
                 height: '80px',
                 objectFit: 'cover',
-                borderRadius: '10px',
-                border: '1px solid #e0d6d1',
+                borderRadius: '12px',
+                border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #e0d6d1',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
               }}
             />
           ))}
@@ -152,30 +174,35 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         disabled={isUploading || !selectedFiles}
         style={{
           width: '100%',
-          padding: '10px 18px',
-          backgroundColor: isUploading ? '#e0d6d1' : '#b279a7',
+          padding: '14px 20px',
+          backgroundColor: isUploading 
+            ? (isDark ? 'rgba(255,255,255,0.05)' : '#e0d6d1') 
+            : (isDark ? '#a855f7' : '#b279a7'),
           color: '#FFFFFF',
           border: 'none',
-          borderRadius: '12px',
-          fontWeight: 'bold',
+          borderRadius: '16px',
+          fontWeight: 700,
+          fontSize: '14px',
           cursor: isUploading ? 'not-allowed' : 'pointer',
-          marginBottom: analysisResults.length > 0 ? '20px' : '0',
+          marginBottom: analysisResults.length > 0 ? '24px' : '0',
+          boxShadow: isDark && !isUploading ? '0 0 20px rgba(168, 85, 247, 0.4)' : '0 8px 20px rgba(178, 121, 167, 0.3)',
+          transition: 'all 0.3s ease',
         }}
       >
-        {isUploading ? 'Analyzing Images...' : 'Analyze & Store Features'}
+        {isUploading ? 'Analyzing Images...' : 'Analyze & Store Features ⚡'}
       </button>
 
       {/* Results Grid */}
       {analysisResults.length > 0 && (
-        <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <h4 style={{ margin: '0 0 8px 0', color: '#6e625a', fontSize: '15px' }}>
+        <div style={{ marginTop: '24px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <h4 style={{ margin: '0 0 4px 0', color: isDark ? '#f3f4f6' : '#4a403a', fontSize: '16px', fontWeight: 700 }}>
             Analysis Results ({analysisResults.length})
           </h4>
           <div
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-              gap: '12px',
+              gap: '14px',
             }}
           >
             {analysisResults.map((res, idx) => {
@@ -192,33 +219,40 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     }
                   }}
                   style={{
-                    backgroundColor: hasError ? '#fff5f5' : '#fcf8f6',
-                    borderRadius: '14px',
-                    padding: '14px',
-                    border: hasError ? '1px solid #fecaca' : '1px solid #ebdcd5',
+                    backgroundColor: hasError 
+                      ? (isDark ? 'rgba(239, 68, 68, 0.1)' : '#fff5f5') 
+                      : (isDark ? 'rgba(255, 255, 255, 0.03)' : '#fcf8f6'),
+                    borderRadius: '16px',
+                    padding: '16px',
+                    border: hasError 
+                      ? (isDark ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid #fecaca') 
+                      : (isDark ? 'rgba(168, 85, 247, 0.2)' : '1px solid #ebdcd5'),
                     cursor: hasError ? 'default' : 'pointer',
-                    transition: 'all 0.15s ease',
+                    transition: 'all 0.2s ease',
                     userSelect: 'none',
+                    boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.2)' : 'none',
                   }}
                   onMouseEnter={(e) => {
                     if (!hasError) {
-                      e.currentTarget.style.transform = 'translateY(-2px)';
-                      e.currentTarget.style.boxShadow = '0 6px 16px rgba(178, 121, 167, 0.12)';
+                      e.currentTarget.style.transform = 'translateY(-3px)';
+                      e.currentTarget.style.boxShadow = isDark 
+                        ? '0 10px 25px rgba(168, 85, 247, 0.25)' 
+                        : '0 8px 20px rgba(178, 121, 167, 0.15)';
                     }
                   }}
                   onMouseLeave={(e) => {
                     if (!hasError) {
                       e.currentTarget.style.transform = 'none';
-                      e.currentTarget.style.boxShadow = 'none';
+                      e.currentTarget.style.boxShadow = isDark ? '0 4px 20px rgba(0,0,0,0.2)' : 'none';
                     }
                   }}
                 >
                   <div
                     style={{
                       fontSize: '12px',
-                      fontWeight: 'bold',
-                      color: '#8c7f78',
-                      marginBottom: '6px',
+                      fontWeight: 700,
+                      color: isDark ? '#9ca3af' : '#8c7f78',
+                      marginBottom: '8px',
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -236,36 +270,38 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     <div>
                       <div
                         style={{
-                          fontSize: '14px',
-                          fontWeight: 'bold',
-                          color: '#b279a7',
+                          fontSize: '15px',
+                          fontWeight: 800,
+                          color: isDark ? '#c084fc' : '#b279a7',
                           textTransform: 'capitalize',
                           marginBottom: '4px',
                         }}
                       >
                         {res.dominant_emotion || 'Unknown'}
                       </div>
-                      <div style={{ fontSize: '12px', color: '#a0938a', marginBottom: '6px' }}>
-                        Confidence: {((res.confidence || 0) * 100).toFixed(1)}%
+                      <div style={{ fontSize: '12px', color: isDark ? '#9ca3af' : '#a0938a', marginBottom: '8px' }}>
+                        Confidence: <strong style={{ color: isDark ? '#f3f4f6' : '#4a403a' }}>{((res.confidence || 0) * 100).toFixed(1)}%</strong>
                       </div>
                       <div
                         style={{
                           width: '100%',
                           height: '6px',
-                          backgroundColor: '#e5dcd6',
+                          backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#e5dcd6',
                           borderRadius: '3px',
                           overflow: 'hidden',
+                          marginBottom: '8px',
                         }}
                       >
                         <div
                           style={{
                             width: `${(res.confidence || 0) * 100}%`,
                             height: '100%',
-                            backgroundColor: '#b279a7',
+                            backgroundColor: isDark ? '#a855f7' : '#b279a7',
+                            boxShadow: isDark ? '0 0 10px #a855f7' : 'none',
                           }}
                         />
                       </div>
-                      <div style={{ fontSize: '11px', color: '#b279a7', marginTop: '8px', textAlign: 'right', fontWeight: 'bold' }}>
+                      <div style={{ fontSize: '11px', color: isDark ? '#c084fc' : '#b279a7', textAlign: 'right', fontWeight: 700 }}>
                         Click to inspect 🔍
                       </div>
                     </div>
@@ -286,8 +322,8 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
             left: 0,
             width: '100vw',
             height: '100vh',
-            backgroundColor: 'rgba(0, 0, 0, 0.45)',
-            backdropFilter: 'blur(5px)',
+            backgroundColor: 'rgba(0, 0, 0, 0.65)',
+            backdropFilter: 'blur(10px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -297,39 +333,40 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         >
           <div
             style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: '24px',
-              padding: '28px',
-              maxWidth: '560px',
+              backgroundColor: isDark ? '#0d111c' : '#FFFFFF',
+              borderRadius: '28px',
+              padding: '32px',
+              maxWidth: '580px',
               width: '90%',
               maxHeight: '85vh',
               overflowY: 'auto',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.18)',
-              border: '1px solid #f0e6e1',
+              boxShadow: isDark ? '0 25px 60px rgba(0,0,0,0.8), 0 0 40px rgba(168, 85, 247, 0.15)' : '0 20px 40px rgba(0,0,0,0.18)',
+              border: isDark ? '1px solid rgba(168, 85, 247, 0.3)' : '1px solid #f0e6e1',
+              color: isDark ? '#f3f4f6' : '#4a403a',
             }}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header Navigation with Back Button */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 {modalHistory.length > 1 && (
                   <button
                     onClick={handlePopModal}
                     style={{
-                      backgroundColor: '#f4ece8',
+                      backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#f4ece8',
                       border: 'none',
-                      borderRadius: '8px',
-                      padding: '4px 10px',
-                      color: '#b279a7',
+                      borderRadius: '10px',
+                      padding: '6px 12px',
+                      color: isDark ? '#c084fc' : '#b279a7',
                       fontSize: '13px',
-                      fontWeight: 'bold',
+                      fontWeight: 700,
                       cursor: 'pointer',
                     }}
                   >
                     ← Back
                   </button>
                 )}
-                <h3 style={{ margin: 0, color: '#6e625a', fontSize: '18px' }}>
+                <h3 style={{ margin: 0, color: isDark ? '#f3f4f6' : '#6e625a', fontSize: '18px', fontWeight: 800 }}>
                   Detailed Analysis 📊
                 </h3>
               </div>
@@ -341,7 +378,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                   border: 'none',
                   fontSize: '22px',
                   cursor: 'pointer',
-                  color: '#a0938a',
+                  color: isDark ? '#9ca3af' : '#a0938a',
                 }}
               >
                 ✕
@@ -360,8 +397,8 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     maxHeight: '260px',
                     borderRadius: '16px',
                     objectFit: 'contain',
-                    backgroundColor: '#fcf8f6',
-                    border: '1px solid #ebdcd5',
+                    backgroundColor: isDark ? 'rgba(0,0,0,0.3)' : '#fcf8f6',
+                    border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #ebdcd5',
                   }}
                   onLoad={(e) => {
                     const img = e.currentTarget;
@@ -388,7 +425,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
 
                     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-                    ctx.strokeStyle = '#b279a7';
+                    ctx.strokeStyle = isDark ? '#a855f7' : '#b279a7';
                     ctx.lineWidth = 3;
                     ctx.strokeRect(scaledX, scaledY, scaledW, scaledH);
 
@@ -396,7 +433,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     ctx.font = 'bold 12px Inter, sans-serif';
                     const textWidth = ctx.measureText(label).width;
 
-                    ctx.fillStyle = '#b279a7';
+                    ctx.fillStyle = isDark ? '#a855f7' : '#b279a7';
                     ctx.fillRect(scaledX, scaledY - 22 > 0 ? scaledY - 22 : scaledY, textWidth + 10, 20);
 
                     ctx.fillStyle = '#FFFFFF';
@@ -418,69 +455,69 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
             {/* Dominant Emotion & Confidence Header */}
             <div
               style={{
-                backgroundColor: '#fcf8f6',
+                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#fcf8f6',
                 borderRadius: '16px',
-                padding: '16px',
+                padding: '18px',
                 marginBottom: '16px',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                border: '1px solid #ebdcd5',
+                border: isDark ? '1px solid rgba(168, 85, 247, 0.2)' : '1px solid #ebdcd5',
               }}
             >
               <div>
-                <span style={{ fontSize: '12px', color: '#a0938a', display: 'block' }}>Dominant Emotion</span>
-                <strong style={{ fontSize: '24px', color: '#b279a7', textTransform: 'capitalize' }}>
+                <span style={{ fontSize: '12px', color: isDark ? '#9ca3af' : '#a0938a', display: 'block', fontWeight: 500 }}>Dominant Emotion</span>
+                <strong style={{ fontSize: '24px', color: isDark ? '#c084fc' : '#b279a7', textTransform: 'capitalize', fontWeight: 800 }}>
                   {currentModalItem.result.dominant_emotion}
                 </strong>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <span style={{ fontSize: '12px', color: '#a0938a', display: 'block' }}>Confidence</span>
-                <strong style={{ fontSize: '24px', color: '#6e625a' }}>
+                <span style={{ fontSize: '12px', color: isDark ? '#9ca3af' : '#a0938a', display: 'block', fontWeight: 500 }}>Confidence</span>
+                <strong style={{ fontSize: '24px', color: isDark ? '#f3f4f6' : '#6e625a', fontWeight: 800 }}>
                   {((currentModalItem.result.confidence || 0) * 100).toFixed(1)}%
                 </strong>
               </div>
             </div>
 
-            {/* Conditionally Display Valence & Arousal (Тільки коли дані є) */}
+            {/* Valence & Arousal */}
             {currentModalItem.result.valence !== undefined &&
               currentModalItem.result.valence !== null &&
               currentModalItem.result.arousal !== undefined &&
               currentModalItem.result.arousal !== null && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '20px' }}>
-                  <div style={{ padding: '14px', backgroundColor: '#faf6f4', borderRadius: '14px', border: '1px solid #f0e6e1' }}>
-                    <div style={{ fontSize: '12px', color: '#a0938a', marginBottom: '4px' }}>Valence</div>
-                    <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#6e625a' }}>
+                  <div style={{ padding: '14px', backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#faf6f4', borderRadius: '14px', border: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid #f0e6e1' }}>
+                    <div style={{ fontSize: '12px', color: isDark ? '#9ca3af' : '#a0938a', marginBottom: '4px' }}>Valence</div>
+                    <div style={{ fontSize: '18px', fontWeight: 700, color: isDark ? '#f3f4f6' : '#6e625a' }}>
                       {Number(currentModalItem.result.valence).toFixed(4)}
                     </div>
                   </div>
-                  <div style={{ padding: '14px', backgroundColor: '#faf6f4', borderRadius: '14px', border: '1px solid #f0e6e1' }}>
-                    <div style={{ fontSize: '12px', color: '#a0938a', marginBottom: '4px' }}>Arousal</div>
-                    <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#6e625a' }}>
+                  <div style={{ padding: '14px', backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#faf6f4', borderRadius: '14px', border: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid #f0e6e1' }}>
+                    <div style={{ fontSize: '12px', color: isDark ? '#9ca3af' : '#a0938a', marginBottom: '4px' }}>Arousal</div>
+                    <div style={{ fontSize: '18px', fontWeight: 700, color: isDark ? '#f3f4f6' : '#6e625a' }}>
                       {Number(currentModalItem.result.arousal).toFixed(4)}
                     </div>
                   </div>
                 </div>
               )}
 
-            {/* Conditionally Display Emotion Probabilities Distribution */}
+            {/* Emotion Probabilities Distribution */}
             {currentModalItem.result.probabilities && Object.keys(currentModalItem.result.probabilities).length > 0 && (
               <div style={{ marginBottom: '20px' }}>
-                <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#6e625a' }}>
+                <h4 style={{ margin: '0 0 12px 0', fontSize: '15px', color: isDark ? '#f3f4f6' : '#6e625a', fontWeight: 700 }}>
                   All Emotion Probabilities
                 </h4>
                 {Object.entries(currentModalItem.result.probabilities).map(([emotion, prob]: [string, any]) => (
-                  <div key={emotion} style={{ marginBottom: '8px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#6e625a', marginBottom: '3px' }}>
+                  <div key={emotion} style={{ marginBottom: '10px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: isDark ? '#9ca3af' : '#6e625a', marginBottom: '3px', fontWeight: 500 }}>
                       <span style={{ textTransform: 'capitalize' }}>{emotion}</span>
-                      <span>{(prob * 100).toFixed(1)}%</span>
+                      <span style={{ fontWeight: 700 }}>{(prob * 100).toFixed(1)}%</span>
                     </div>
-                    <div style={{ height: '6px', backgroundColor: '#f0e6e1', borderRadius: '3px', overflow: 'hidden' }}>
+                    <div style={{ height: '6px', backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#f0e6e1', borderRadius: '3px', overflow: 'hidden' }}>
                       <div
                         style={{
                           width: `${prob * 100}%`,
                           height: '100%',
-                          backgroundColor: emotion.toLowerCase() === currentModalItem.result.dominant_emotion?.toLowerCase() ? '#b279a7' : '#d2b4c8',
+                          backgroundColor: emotion.toLowerCase() === currentModalItem.result.dominant_emotion?.toLowerCase() ? (isDark ? '#a855f7' : '#b279a7') : (isDark ? 'rgba(168,85,247,0.4)' : '#d2b4c8'),
                         }}
                       />
                     </div>
@@ -491,8 +528,8 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
 
             {/* Pgvector Top-K Similar Faces */}
             {currentModalItem.result.similar_faces && currentModalItem.result.similar_faces.length > 0 && (
-              <div style={{ marginBottom: '20px' }}>
-                <h4 style={{ margin: '0 0 10px 0', fontSize: '14px', color: '#6e625a' }}>
+              <div style={{ marginBottom: '24px' }}>
+                <h4 style={{ margin: '0 0 10px 0', fontSize: '15px', color: isDark ? '#f3f4f6' : '#6e625a', fontWeight: 700 }}>
                   pgvector Top Similar Profiles 🧬
                 </h4>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -522,9 +559,9 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                         }}
                         style={{
                           padding: '12px 14px',
-                          backgroundColor: '#faf6f4',
+                          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#faf6f4',
                           borderRadius: '12px',
-                          border: '1px solid #ebdcd5',
+                          border: isDark ? '1px solid rgba(255, 255, 255, 0.06)' : '1px solid #ebdcd5',
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
@@ -534,14 +571,14 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                           userSelect: 'none',
                         }}
                         onMouseEnter={(e) => {
-                          e.currentTarget.style.backgroundColor = '#f4ece8';
+                          e.currentTarget.style.backgroundColor = isDark ? 'rgba(168, 85, 247, 0.1)' : '#f4ece8';
                           e.currentTarget.style.transform = 'translateX(4px)';
-                          e.currentTarget.style.borderColor = '#b279a7';
+                          e.currentTarget.style.borderColor = isDark ? '#a855f7' : '#b279a7';
                         }}
                         onMouseLeave={(e) => {
-                          e.currentTarget.style.backgroundColor = '#faf6f4';
+                          e.currentTarget.style.backgroundColor = isDark ? 'rgba(255, 255, 255, 0.02)' : '#faf6f4';
                           e.currentTarget.style.transform = 'none';
-                          e.currentTarget.style.borderColor = '#ebdcd5';
+                          e.currentTarget.style.borderColor = isDark ? 'rgba(255, 255, 255, 0.06)' : '#ebdcd5';
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -555,11 +592,11 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             <span style={{ fontSize: '16px' }}>🖼️</span>
                           )}
                           <div>
-                            <span style={{ color: '#6e625a', fontWeight: '600', display: 'block' }}>
+                            <span style={{ color: isDark ? '#f3f4f6' : '#6e625a', fontWeight: '600', display: 'block' }}>
                               {targetName || `Face #${face.id}`}
                             </span>
                             {face.emotion_label && (
-                              <span style={{ fontSize: '11px', color: '#a0938a', textTransform: 'capitalize' }}>
+                              <span style={{ fontSize: '11px', color: isDark ? '#9ca3af' : '#a0938a', textTransform: 'capitalize' }}>
                                 Emotion: {face.emotion_label}
                               </span>
                             )}
@@ -567,10 +604,10 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                         </div>
 
                         <div style={{ textAlign: 'right' }}>
-                          <span style={{ color: '#b279a7', fontWeight: 'bold', display: 'block' }}>
+                          <span style={{ color: isDark ? '#c084fc' : '#b279a7', fontWeight: 700, display: 'block' }}>
                             Distance: {Number(face.distance).toFixed(4)}
                           </span>
-                          <span style={{ fontSize: '10px', color: '#b279a7', fontWeight: 'bold' }}>
+                          <span style={{ fontSize: '10px', color: isDark ? '#c084fc' : '#b279a7', fontWeight: 700 }}>
                             Inspect Match 🔍
                           </span>
                         </div>
@@ -585,13 +622,15 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
               onClick={handleCloseModal}
               style={{
                 width: '100%',
-                padding: '12px',
-                backgroundColor: '#b279a7',
+                padding: '14px',
+                backgroundColor: isDark ? '#a855f7' : '#b279a7',
                 color: '#FFFFFF',
                 border: 'none',
-                borderRadius: '12px',
-                fontWeight: 'bold',
+                borderRadius: '14px',
+                fontWeight: 700,
                 cursor: 'pointer',
+                boxShadow: isDark ? '0 0 20px rgba(168, 85, 247, 0.4)' : '0 8px 20px rgba(178, 121, 167, 0.3)',
+                transition: 'all 0.3s ease',
               }}
             >
               Close Details

@@ -9,6 +9,15 @@ export interface EmotionProbabilities {
   neutral: number;
 }
 
+// Один запис схожого обличчя з бази (синхронізовано з бекендом)
+export interface SimilarFaceResult {
+  id: number;
+  image_name: string;
+  emotion_label: string;
+  confidence: number;
+  distance: number; 
+}
+
 // Відповідь ендпоінту /api/v1/predict
 export interface EmotionPredictionResponse {
   dominant_emotion: keyof EmotionProbabilities;
@@ -19,6 +28,13 @@ export interface EmotionPredictionResponse {
   bounding_box: [number, number, number, number]; // [x, y, width, height]
   fused_vector_dim?: number;
   execution_provider?: string;
+  
+  // Масив схожих облич з векторної бази
+  similar_faces?: SearchResultRecord[];
+
+  // 💡 XAI поля для візуалізації ключових точок обличчя та мімічних активацій (blendshapes)
+  landmarks?: number[][]; // Список координат [x, y, z] або [x, y] для 478 точок Face Mesh
+  blendshapes?: Record<string, number>; // Коефіцієнти м'язових активацій FACS
 }
 
 // Структура координат 478 ключових точок обличчя (MediaPipe Face Mesh / Dlib)

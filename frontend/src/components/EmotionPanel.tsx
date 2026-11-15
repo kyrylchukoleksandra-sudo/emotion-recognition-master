@@ -3,35 +3,42 @@ import { EmotionPredictionResponse, EmotionProbabilities } from '../types/predic
 
 interface EmotionPanelProps {
   prediction: EmotionPredictionResponse | null;
+  theme?: 'light' | 'dark'; // Отримуємо тему з App.tsx
 }
 
-// Пастельні кольори для кожної емоції
 const EMOTION_CONFIG: Record<
   keyof EmotionProbabilities,
-  { label: string; color: string; bg: string }
+  { label: string; lightColor: string; lightBg: string; darkColor: string; darkBg: string }
 > = {
-  happy: { label: 'Happy ✨', color: '#689f76', bg: '#d4e7d4' },      /* М'ята */
-  surprise: { label: 'Surprise 🌸', color: '#b279a7', bg: '#e8d7f1' }, /* Лаванда */
-  neutral: { label: 'Neutral ☁️', color: '#8c7f78', bg: '#f0e6e1' },  /* Крем */
-  sad: { label: 'Sad 🌧️', color: '#5b8a99', bg: '#cce3de' },         /* Пастельно-блакитний */
-  angry: { label: 'Angry 🍓', color: '#c96f68', bg: '#f7d6d0' },       /* Пастельно-рожевий */
-  fear: { label: 'Fear 🌙', color: '#8a7090', bg: '#dfd3e3' },        /* Пастельно-бузковий */
-  disgust: { label: 'Disgust 🍑', color: '#d18b53', bg: '#fce1cb' },   /* Персик */
+  happy: { label: 'Happy ✨', lightColor: '#689f76', lightBg: '#d4e7d4', darkColor: '#4ade80', darkBg: 'rgba(74, 222, 128, 0.15)' },
+  surprise: { label: 'Surprise 🌸', lightColor: '#b279a7', lightBg: '#e8d7f1', darkColor: '#c084fc', darkBg: 'rgba(192, 132, 252, 0.15)' },
+  neutral: { label: 'Neutral ☁️', lightColor: '#8c7f78', lightBg: '#f0e6e1', darkColor: '#9ca3af', darkBg: 'rgba(156, 163, 175, 0.15)' },
+  sad: { label: 'Sad 🌧️', lightColor: '#5b8a99', lightBg: '#cce3de', darkColor: '#38bdf8', darkBg: 'rgba(56, 189, 248, 0.15)' },
+  angry: { label: 'Angry 🍓', lightColor: '#c96f68', lightBg: '#f7d6d0', darkColor: '#f87171', darkBg: 'rgba(248, 113, 113, 0.15)' },
+  fear: { label: 'Fear 🌙', lightColor: '#8a7090', lightBg: '#dfd3e3', darkColor: '#e879f9', darkBg: 'rgba(232, 121, 249, 0.15)' },
+  disgust: { label: 'Disgust 🍑', lightColor: '#d18b53', lightBg: '#fce1cb', darkColor: '#fb923c', darkBg: 'rgba(251, 146, 60, 0.15)' },
 };
 
-export const EmotionPanel: React.FC<EmotionPanelProps> = ({ prediction }) => {
+export const EmotionPanel: React.FC<EmotionPanelProps> = ({ prediction, theme = 'dark' }) => {
+  const isDark = theme === 'dark';
+
   if (!prediction) {
     return (
       <div
         style={{
-          width: '360px',
-          padding: '24px',
-          backgroundColor: '#FFFFFF',
-          borderRadius: '20px',
-          color: '#8c7f78',
+          width: '100%',
+          maxWidth: '380px',
+          padding: '32px 24px',
+          backgroundColor: isDark ? 'rgba(13, 17, 28, 0.75)' : 'rgba(255, 255, 255, 0.85)',
+          backdropFilter: 'blur(20px)',
+          borderRadius: '24px',
+          color: isDark ? '#9ca3af' : '#8c7f78',
           textAlign: 'center',
-          boxShadow: '0 8px 24px rgba(180, 160, 150, 0.08)',
-          border: '1px solid #f0e6e1',
+          boxShadow: isDark 
+            ? '0 20px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.05)' 
+            : '0 10px 30px rgba(180, 160, 150, 0.1)',
+          border: isDark ? '1px solid rgba(168, 85, 247, 0.2)' : '1px solid rgba(255, 255, 255, 0.9)',
+          transition: 'all 0.4s ease',
         }}
       >
         Awaiting webcam stream... ✨
@@ -40,101 +47,119 @@ export const EmotionPanel: React.FC<EmotionPanelProps> = ({ prediction }) => {
   }
 
   const { dominant_emotion, confidence, probabilities, valence, arousal } = prediction;
-  const dominantConfig = EMOTION_CONFIG[dominant_emotion] || {
+  const currentConfig = EMOTION_CONFIG[dominant_emotion] || {
     label: dominant_emotion,
-    color: '#8c7f78',
-    bg: '#f0e6e1',
+    lightColor: '#8c7f78',
+    lightBg: '#f0e6e1',
+    darkColor: '#9ca3af',
+    darkBg: 'rgba(156, 163, 175, 0.15)',
   };
+
+  const activeColor = isDark ? currentConfig.darkColor : currentConfig.lightColor;
+  const activeBg = isDark ? currentConfig.darkBg : currentConfig.lightBg;
 
   return (
     <div
       style={{
-        width: '360px',
-        padding: '24px',
-        backgroundColor: '#FFFFFF',
-        borderRadius: '20px',
-        color: '#4a403a',
-        boxShadow: '0 10px 30px rgba(180, 160, 150, 0.1)',
-        border: '1px solid #f0e6e1',
+        width: '100%',
+        maxWidth: '380px',
+        padding: '28px',
+        backgroundColor: isDark ? 'rgba(13, 17, 28, 0.75)' : 'rgba(255, 255, 255, 0.85)',
+        backdropFilter: 'blur(20px)',
+        borderRadius: '24px',
+        color: isDark ? '#f3f4f6' : '#4a403a',
+        boxShadow: isDark 
+          ? '0 25px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(168, 85, 247, 0.08), inset 0 1px 0 rgba(255,255,255,0.08)' 
+          : '0 20px 40px rgba(180, 160, 150, 0.12)',
+        border: isDark ? '1px solid rgba(168, 85, 247, 0.25)' : '1px solid rgba(255, 255, 255, 0.9)',
         display: 'flex',
         flexDirection: 'column',
         gap: '20px',
+        transition: 'all 0.4s ease',
       }}
     >
       {/* 1. Головна емоція */}
       <div style={{ textAlign: 'center' }}>
-        <span style={{ fontSize: '12px', color: '#a0938a', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 'bold' }}>
+        <span style={{ 
+          fontSize: '11px', 
+          color: isDark ? '#9ca3af' : '#a0938a', 
+          textTransform: 'uppercase', 
+          letterSpacing: '1.5px', 
+          fontWeight: 700 
+        }}>
           Dominant Emotion
         </span>
         <div
           style={{
-            fontSize: '24px',
-            fontWeight: '700',
-            color: dominantConfig.color,
-            marginTop: '6px',
+            fontSize: '22px',
+            fontWeight: 800,
+            color: activeColor,
+            marginTop: '8px',
             display: 'inline-block',
-            padding: '4px 16px',
-            backgroundColor: dominantConfig.bg,
+            padding: '6px 20px',
+            backgroundColor: activeBg,
             borderRadius: '16px',
+            border: isDark ? `1px solid ${activeColor}40` : 'none',
+            boxShadow: isDark ? `0 0 20px ${activeColor}30` : 'none',
           }}
         >
-          {dominantConfig.label}
+          {currentConfig.label}
         </div>
-        <div style={{ fontSize: '13px', color: '#8c7f78', marginTop: '6px' }}>
-          Confidence: {(confidence * 100).toFixed(1)}%
+        <div style={{ fontSize: '13px', color: isDark ? '#9ca3af' : '#8c7f78', marginTop: '8px', fontWeight: 500 }}>
+          Confidence: <strong style={{ color: isDark ? '#f3f4f6' : '#4a403a' }}>{(confidence * 100).toFixed(1)}%</strong>
         </div>
       </div>
 
-      <hr style={{ borderColor: '#f5eeea', margin: 0 }} />
+      <hr style={{ borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#f5eeea', margin: 0 }} />
 
       {/* 2. Когнітивні шкали */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#6e625a' }}>
+        <div style={{ fontSize: '13px', fontWeight: 700, color: isDark ? '#e5e7eb' : '#6e625a' }}>
           Cognitive Specs
         </div>
 
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#8c7f78' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: isDark ? '#9ca3af' : '#8c7f78' }}>
             <span>Valence</span>
-            <span>{valence.toFixed(2)}</span>
+            <span style={{ fontWeight: 600 }}>{valence.toFixed(2)}</span>
           </div>
-          <div style={{ width: '100%', height: '10px', backgroundColor: '#f7f2ef', borderRadius: '10px', marginTop: '4px', overflow: 'hidden' }}>
+          <div style={{ width: '100%', height: '8px', backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : '#f7f2ef', borderRadius: '10px', marginTop: '4px', overflow: 'hidden' }}>
             <div
               style={{
                 width: `${((valence + 1) / 2) * 100}%`,
                 height: '100%',
-                backgroundColor: valence >= 0 ? '#b5d8b5' : '#f2b6b1',
+                backgroundColor: valence >= 0 ? (isDark ? '#4ade80' : '#b5d8b5') : (isDark ? '#f87171' : '#f2b6b1'),
                 borderRadius: '10px',
-                transition: 'width 0.3s ease',
+                transition: 'width 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
               }}
             />
           </div>
         </div>
 
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#8c7f78' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: isDark ? '#9ca3af' : '#8c7f78' }}>
             <span>Arousal</span>
-            <span>{arousal.toFixed(2)}</span>
+            <span style={{ fontWeight: 600 }}>{arousal.toFixed(2)}</span>
           </div>
-          <div style={{ width: '100%', height: '10px', backgroundColor: '#f7f2ef', borderRadius: '10px', marginTop: '4px', overflow: 'hidden' }}>
+          <div style={{ width: '100%', height: '8px', backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : '#f7f2ef', borderRadius: '10px', marginTop: '4px', overflow: 'hidden' }}>
             <div
               style={{
                 width: `${arousal * 100}%`,
                 height: '100%',
-                backgroundColor: '#fce1cb',
+                backgroundColor: isDark ? '#38bdf8' : '#fce1cb',
                 borderRadius: '10px',
-                transition: 'width 0.3s ease',
+                transition: 'width 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
               }}
             />
           </div>
         </div>
       </div>
 
-      <hr style={{ borderColor: '#f5eeea', margin: 0 }} />
+      <hr style={{ borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#f5eeea', margin: 0 }} />
 
       {/* 3. Прогрес-бари 7 емоцій */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#6e625a' }}>
+        <div style={{ fontSize: '13px', fontWeight: 700, color: isDark ? '#e5e7eb' : '#6e625a' }}>
           Probabilities
         </div>
 
@@ -142,6 +167,7 @@ export const EmotionPanel: React.FC<EmotionPanelProps> = ({ prediction }) => {
           const value = probabilities[key];
           const percent = (value * 100).toFixed(1);
           const config = EMOTION_CONFIG[key];
+          const isDominant = key === dominant_emotion;
 
           return (
             <div key={key}>
@@ -150,8 +176,10 @@ export const EmotionPanel: React.FC<EmotionPanelProps> = ({ prediction }) => {
                   display: 'flex',
                   justifyContent: 'space-between',
                   fontSize: '12px',
-                  color: key === dominant_emotion ? '#4a403a' : '#9e9189',
-                  fontWeight: key === dominant_emotion ? 'bold' : 'normal',
+                  color: isDominant 
+                    ? (isDark ? '#f3f4f6' : '#4a403a') 
+                    : (isDark ? '#9ca3af' : '#9e9189'),
+                  fontWeight: isDominant ? 700 : 500,
                 }}
               >
                 <span>{config.label}</span>
@@ -160,8 +188,8 @@ export const EmotionPanel: React.FC<EmotionPanelProps> = ({ prediction }) => {
               <div
                 style={{
                   width: '100%',
-                  height: '8px',
-                  backgroundColor: '#f7f2ef',
+                  height: '6px',
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : '#f7f2ef',
                   borderRadius: '10px',
                   marginTop: '4px',
                   overflow: 'hidden',
@@ -171,9 +199,9 @@ export const EmotionPanel: React.FC<EmotionPanelProps> = ({ prediction }) => {
                   style={{
                     width: `${percent}%`,
                     height: '100%',
-                    backgroundColor: config.bg,
+                    backgroundColor: isDark ? config.darkColor : config.lightColor,
                     borderRadius: '10px',
-                    transition: 'width 0.3s ease',
+                    transition: 'width 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
                   }}
                 />
               </div>
