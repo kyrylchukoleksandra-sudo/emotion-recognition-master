@@ -9,7 +9,7 @@ from google.oauth2 import id_token
 from google.auth.transport import requests
 from sqlalchemy.orm import Session
 import jwt
-
+from typing import Optional
 from backend.app.db.session import get_db
 from backend.app.db.models import User, UserRole
 from backend.app.core.security import create_access_token, SECRET_KEY, ALGORITHM
@@ -52,6 +52,31 @@ def get_current_user(
         )
     return user
 
+optional_scheme = HTTPBearer(auto_error=False)
+
+
+def get_optional_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(optional_scheme),
+    db: Session = Depends(get_db),
+) -> Optional[User]:
+    """Returns the user if a valid token is sent, otherwise None (anonymous access)."""
+    if credentials is None:
+        return None
+    try:
+        return get_current_user(credentials, db)
+    except HTTPException:
+        return None
+
+
+def require_role(*roles: UserRole):
+    """Dependency factory: allows only users with one of the given roles."""
+
+    def checker(user: User = Depends(get_current_user)) -> User:
+        if user.role not in roles:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
+        return user
+
+    return checker
 
 @router.post("/google")
 def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):

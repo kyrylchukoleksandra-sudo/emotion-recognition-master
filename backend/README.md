@@ -27,12 +27,14 @@ This directory contains the production-ready FastAPI backend service and machine
 ## ⚙️ Installation & Environment Setup
 
 1. **Navigate to project root directory**:
+
 ```bash
    cd project_sem2
 
 ```
 
-2. **Create and activate virtual environment**:
+1. **Create and activate virtual environment**:
+
 ```bash
 python3 -m venv myenv
 source myenv/bin/activate  # On macOS/Linux
@@ -40,15 +42,13 @@ source myenv/bin/activate  # On macOS/Linux
 
 ```
 
+1. **Install dependencies**:
 
-3. **Install dependencies**:
 ```bash
 pip install --upgrade pip
 pip install fastapi uvicorn python-multipart sqlalchemy pgvector opencv-python mediapipe numpy pillow torch onnxruntime httpx
 
 ```
-
-
 
 ---
 
@@ -70,6 +70,7 @@ Start the development server using `uvicorn`:
 ./myenv/bin/python -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
 
 ```
+
 ./myenv/bin/pip install retina-face tf-keras
 
 Once running, access the interactive API documentation:
@@ -108,5 +109,10 @@ Run unit and integration test suites:
 # Run API integration tests only
 ./myenv/bin/python -m unittest discover -s tests/integration -v
 
-```
+./myenv/bin/python  scripts/tta_testing.py --model artifacts/models/classifier_v3_123.onnx --tag fp32
 
+./myenv/bin/python  scripts/tta_testing.py --model artifacts/models/classifier_v3.onnx --tag fp32_tta --tta
+
+./myenv/bin/python  scripts/tta_testing.py --model artifacts/models/classifier_v3_123.onnx --tag fp32_zero_geom --zero-geometry
+
+```

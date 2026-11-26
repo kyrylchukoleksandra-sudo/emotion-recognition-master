@@ -5,34 +5,25 @@ interface ResultsGridProps {
   results: SearchResultRecord[];
   loading?: boolean;
   onSelectRecord?: (record: SearchResultRecord) => void;
-  theme?: 'light' | 'dark';
 }
 
 export const ResultsGrid: React.FC<ResultsGridProps> = ({
   results,
   loading = false,
   onSelectRecord,
-  theme = 'dark',
 }) => {
-  const isDark = theme === 'dark';
-
   if (loading) {
     return (
       <div
         style={{
-          padding: '24px',
-          color: isDark ? '#c084fc' : '#b279a7',
+          padding: '20px',
+          color: '#AAA',
           textAlign: 'center',
-          backgroundColor: isDark ? 'rgba(13, 17, 28, 0.75)' : 'rgba(255, 255, 255, 0.85)',
-          backdropFilter: 'blur(20px)',
-          borderRadius: '24px',
-          border: isDark ? '1px solid rgba(168, 85, 247, 0.2)' : '1px solid rgba(255, 255, 255, 0.9)',
-          fontWeight: 700,
-          fontSize: '14px',
-          boxShadow: isDark ? '0 20px 40px rgba(0, 0, 0, 0.5)' : '0 10px 30px rgba(180, 160, 150, 0.1)',
+          backgroundColor: '#1E1E1E',
+          borderRadius: '12px',
         }}
       >
-        Searching for similar facial expressions in pgvector... 🧬
+        Searching for similar facial expressions in pgvector...
       </div>
     );
   }
@@ -41,16 +32,11 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
     return (
       <div
         style={{
-          padding: '24px',
-          color: isDark ? '#9ca3af' : '#8c7f78',
+          padding: '20px',
+          color: '#666',
           textAlign: 'center',
-          backgroundColor: isDark ? 'rgba(13, 17, 28, 0.75)' : 'rgba(255, 255, 255, 0.85)',
-          backdropFilter: 'blur(20px)',
-          borderRadius: '24px',
-          border: isDark ? '1px solid rgba(168, 85, 247, 0.2)' : '1px solid rgba(255, 255, 255, 0.9)',
-          fontSize: '14px',
-          fontWeight: 500,
-          boxShadow: isDark ? '0 20px 40px rgba(0, 0, 0, 0.5)' : '0 10px 30px rgba(180, 160, 150, 0.1)',
+          backgroundColor: '#1E1E1E',
+          borderRadius: '12px',
         }}
       >
         No similar facial records found.
@@ -63,28 +49,24 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '16px',
-        backgroundColor: isDark ? 'rgba(13, 17, 28, 0.75)' : 'rgba(255, 255, 255, 0.85)',
-        backdropFilter: 'blur(20px)',
-        padding: '28px',
-        borderRadius: '24px',
+        gap: '12px',
+        backgroundColor: '#1E1E1E',
+        padding: '20px',
+        borderRadius: '12px',
         width: '100%',
-        boxShadow: isDark 
-          ? '0 25px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(168, 85, 247, 0.08), inset 0 1px 0 rgba(255,255,255,0.08)' 
-          : '0 20px 40px rgba(180, 160, 150, 0.12)',
-        border: isDark ? '1px solid rgba(168, 85, 247, 0.25)' : '1px solid rgba(255, 255, 255, 0.9)',
-        transition: 'all 0.4s ease',
+        maxWidth: '640px',
+        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.3)',
       }}
     >
-      <div style={{ fontSize: '18px', fontWeight: 800, color: isDark ? '#f3f4f6' : '#4a403a' }}>
-        Similar Faces (pgvector Nearest Neighbors) 🧬
+      <div style={{ fontSize: '16px', fontWeight: 'bold', color: '#FFF' }}>
+        Similar Faces (pgvector Nearest Neighbors)
       </div>
 
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
-          gap: '14px',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))',
+          gap: '12px',
         }}
       >
         {results.map((item) => {
@@ -95,46 +77,28 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
               key={item.record_id}
               onClick={() => onSelectRecord && onSelectRecord(item)}
               style={{
-                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#fcf8f6',
-                borderRadius: '16px',
-                padding: '12px',
+                backgroundColor: '#2A2A2A',
+                borderRadius: '8px',
+                padding: '10px',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 cursor: onSelectRecord ? 'pointer' : 'default',
-                transition: 'all 0.2s ease',
-                border: isDark ? '1px solid rgba(168, 85, 247, 0.2)' : '1px solid #ebdcd5',
-                boxShadow: isDark ? '0 4px 15px rgba(0,0,0,0.2)' : 'none',
-              }}
-              onMouseEnter={(e) => {
-                if (onSelectRecord) {
-                  e.currentTarget.style.transform = 'translateY(-3px)';
-                  e.currentTarget.style.backgroundColor = isDark ? 'rgba(168, 85, 247, 0.1)' : '#f4ece8';
-                  e.currentTarget.style.borderColor = isDark ? '#a855f7' : '#b279a7';
-                  e.currentTarget.style.boxShadow = isDark ? '0 10px 25px rgba(168, 85, 247, 0.25)' : '0 8px 20px rgba(178, 121, 167, 0.15)';
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (onSelectRecord) {
-                  e.currentTarget.style.transform = 'none';
-                  e.currentTarget.style.backgroundColor = isDark ? 'rgba(255, 255, 255, 0.03)' : '#fcf8f6';
-                  e.currentTarget.style.borderColor = isDark ? 'rgba(168, 85, 247, 0.2)' : '1px solid #ebdcd5';
-                  e.currentTarget.style.boxShadow = isDark ? '0 4px 15px rgba(0,0,0,0.2)' : 'none';
-                }
+                transition: 'transform 0.2s ease, background-color 0.2s ease',
+                border: '1px solid #333',
               }}
             >
               <div
                 style={{
-                  width: '84px',
-                  height: '84px',
-                  backgroundColor: isDark ? 'rgba(0,0,0,0.3)' : '#f0e6e1',
-                  borderRadius: '12px',
+                  width: '80px',
+                  height: '80px',
+                  backgroundColor: '#3A3A3A',
+                  borderRadius: '6px',
                   overflow: 'hidden',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  marginBottom: '10px',
-                  border: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid #e0d6d1',
+                  marginBottom: '8px',
                 }}
               >
                 {item.image_url ? (
@@ -144,24 +108,23 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
                 ) : (
-                  <span style={{ fontSize: '26px' }}>👤</span>
+                  <span style={{ fontSize: '24px', color: '#888' }}>👤</span>
                 )}
               </div>
 
               <div
                 style={{
                   fontSize: '12px',
-                  fontWeight: 800,
-                  color: isDark ? '#c084fc' : '#b279a7',
+                  fontWeight: 'bold',
+                  color: '#00E5FF',
                   textTransform: 'uppercase',
                   textAlign: 'center',
-                  marginBottom: '2px',
                 }}
               >
                 {item.emotion_label}
               </div>
 
-              <div style={{ fontSize: '11px', color: isDark ? '#9ca3af' : '#a0938a', fontWeight: 600 }}>
+              <div style={{ fontSize: '11px', color: '#AAA', marginTop: '2px' }}>
                 Score: {similarityPercent}%
               </div>
             </div>

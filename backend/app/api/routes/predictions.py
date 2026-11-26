@@ -1,8 +1,18 @@
 """
 API routes for image upload, preprocessing, landmarks extraction, batch/video processing, and emotion prediction.
-Endpoints: /upload, /preprocess, /landmarks, /predict, /batch-images, /video
+Endpoints: /upload, /preprocess, /landmarks, /predict, /batch-images, /video, /detect-faces
+
+Inference modes (form field `inference_mode`):
+  - "fast":     single v4 model (one forward pass).
+  - "accurate": ensemble of v4 models (about 3x slower, higher accuracy).
+
+Storage (opt-in): a photo is stored only if `save_photo=true` and `consent_given=true`
+for an authenticated user. Videos and webcam frames are never stored.
+
+Note: /video uses `mode` for face selection ("multi" / "single") and `inference_mode` for the model mode.
 """
 
+import logging
 import os
 import shutil
 import tempfile
@@ -14,13 +24,16 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from backend.app.api.auth import get_optional_current_user
 from backend.app.core.config import settings
+from backend.app.db.models import SourceType, User
 from backend.app.db.session import get_db
-from backend.app.db.models import User
-from backend.app.api.auth import get_current_user  # 👈 Залежність для отримання користувача (якщо потрібна жорстка авторізація)
-# Або якщо користувач може бути анонімним, створіть get_optional_current_user аналогічно.
-from backend.app.ml.features.fusion import fuse_feature_vectors
-from backend.app.ml.features.geometric import extract_geometric_features
+from backend.app.ml.inference.predictor import (
+    MODE_ACCURATE,
+    MODE_FAST,
+    VALID_MODES,
+    geometry_vector_or_none,
+)
 from backend.app.ml.landmarks.detector import FaceLandmarkDetector
 from backend.app.ml.landmarks.errors import (
     LandmarkExtractionError,
@@ -32,23 +45,63 @@ from backend.app.ml.preprocessing.image import (
     preprocess_camera_face,
     preprocess_face_crop,
 )
+from backend.app.ml.tracking.tracker import FaceTracker
 from backend.app.schemas.prediction import EmotionPredictionResponse
 from backend.app.services.prediction_service import PredictionOrchestratorService
-from backend.app.ml.tracking.tracker import FaceTracker
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="", tags=["Predictions & Uploads"])
+
+# Values accepted in the `source` form field
+SOURCE_VALUES = {
+    "photo": SourceType.PHOTO,
+    "webcam": SourceType.WEBCAM,
+}
+
+VIDEO_EXTENSIONS = (".mp4", ".mov", ".avi", ".mkv")
+
+# Sampling must be identical in /video and /detect-faces, otherwise tracker IDs do not match
+VIDEO_SAMPLES_PER_SECOND = 2
+DETECT_SCAN_SECONDS = 15
+
+
+def _validate_inference_mode(value: str) -> str:
+    if value not in VALID_MODES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown inference_mode '{value}'. Use '{MODE_FAST}' or '{MODE_ACCURATE}'.",
+        )
+    return value
+
+
+def _save_flags_or_400(save_photo: bool, consent_given: bool) -> None:
+    """Fails early, before any file is read, if saving is requested without consent."""
+    if save_photo and not consent_given:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Consent is required to save photos.",
+        )
 
 
 @router.post("/batch-images")
 async def process_batch_images(
     files: List[UploadFile] = File(...),
     is_public: bool = Form(False),
+    save_photo: bool = Form(False),       # store the photos in the user's account (opt-in)
+    consent_given: bool = Form(False),    # the user agreed to processing and storage
+    use_tta: bool = Form(False),          # Test-Time Augmentation (default: off)
+    inference_mode: str = Form(MODE_FAST),
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user),  # 👈 Додано отримання користувача
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
+    """Analyzes several photos. Photos are stored only with save_photo and consent_given."""
+    inference_mode = _validate_inference_mode(inference_mode)
+    _save_flags_or_400(save_photo, consent_given)
+
     results = []
     service = PredictionOrchestratorService(db_session=db)
-    user_id = current_user.id if current_user else None
+    owner_id = current_user.id if current_user else None
 
     for file in files:
         try:
@@ -56,19 +109,26 @@ async def process_batch_images(
             response, _ = service.process_image_bytes(
                 image_bytes=contents,
                 image_name=file.filename or "upload.jpg",
-                save_to_db=True,      
+                source_type=SourceType.PHOTO,
+                owner_id=owner_id,
                 is_public=is_public,
-                user_id=user_id,        # 👈 Передаємо user_id
                 process_all_faces=False,
+                use_tta=use_tta,
+                inference_mode=inference_mode,
+                save_photo=save_photo,
+                consent_given=consent_given,
             )
             results.append(response.model_dump())
         except Exception as exc:
             db.rollback()
+            logger.warning("Failed to process batch image '%s': %s", file.filename, exc)
             results.append({"filename": file.filename, "error": str(exc)})
 
     return {
         "status": "success",
         "processed_count": len(files),
+        "saved_count": sum(1 for r in results if r.get("record_id") is not None),
+        "inference_mode": inference_mode,
         "results": results,
     }
 
@@ -76,22 +136,40 @@ async def process_batch_images(
 @router.post("/predict", response_model=EmotionPredictionResponse)
 async def predict_emotion(
     file: UploadFile = File(...),
+    source: str = Form("photo"),          # "photo" (upload) or "webcam" (live frame, never stored)
     is_public: bool = Form(False),
+    save_photo: bool = Form(False),       # store the photo in the user's account (opt-in)
+    consent_given: bool = Form(False),    # the user agreed to processing and storage
+    use_tta: bool = Form(False),          # Test-Time Augmentation (default: off)
+    inference_mode: str = Form(MODE_FAST),
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user),  # 👈 Додано отримання користувача
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
+    source_type = SOURCE_VALUES.get(source)
+    if source_type is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown source '{source}'. Use 'photo' or 'webcam'.",
+        )
+    inference_mode = _validate_inference_mode(inference_mode)
+    _save_flags_or_400(save_photo, consent_given)
+
     try:
         contents = await file.read()
         service = PredictionOrchestratorService(db_session=db)
-        user_id = current_user.id if current_user else None
-        
+        owner_id = current_user.id if current_user else None
+
         response, _ = service.process_image_bytes(
             image_bytes=contents,
             image_name=file.filename or "upload.jpg",
-            save_to_db=True,
+            source_type=source_type,
+            owner_id=owner_id,
             is_public=is_public,
-            user_id=user_id,          # 👈 Передаємо user_id
-            process_all_faces=False,  # Для фото обираємо одне головне обличчя
+            process_all_faces=False,
+            use_tta=use_tta,
+            inference_mode=inference_mode,
+            save_photo=save_photo,
+            consent_given=consent_given,
         )
         return response
     except (NoFaceDetectedError, LandmarkExtractionError) as exc:
@@ -105,8 +183,9 @@ async def predict_emotion(
             detail=str(exc),
         ) from exc
     except HTTPException:
-        raise 
+        raise
     except Exception as exc:
+        logger.exception("Unexpected error in /predict for file '%s'", file.filename)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(exc),
@@ -116,17 +195,25 @@ async def predict_emotion(
 @router.post("/video")
 async def process_video(
     file: UploadFile = File(...),
-    mode: str = Form("multi"),
+    mode: str = Form("multi"),            # face selection: "multi" (all faces) or "single" (target_face_id)
     target_face_id: int = Form(0),
-    is_public: bool = Form(False),
+    use_tta: bool = Form(False),          # Test-Time Augmentation (default: off)
+    inference_mode: str = Form(MODE_FAST),
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user),  # 👈 Опціонально для відео
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
-    if not file.filename or not file.filename.lower().endswith((".mp4", ".mov", ".avi")):
+    """Frame-by-frame analysis. Videos are never stored."""
+    if mode not in ("multi", "single"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unsupported video format. Please upload MP4, MOV, or AVI.",
+            detail="mode must be 'multi' or 'single'.",
         )
+    if not file.filename or not file.filename.lower().endswith(VIDEO_EXTENSIONS):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported video format. Please upload MP4, MOV, AVI, or MKV.",
+        )
+    inference_mode = _validate_inference_mode(inference_mode)
 
     with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(file.filename)[1]) as temp_file:
         shutil.copyfileobj(file.file, temp_file)
@@ -141,13 +228,17 @@ async def process_video(
             )
 
         fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-        frame_skip = max(1, int(fps / 2))
+        frame_skip = max(1, int(fps / VIDEO_SAMPLES_PER_SECOND))
 
         service = PredictionOrchestratorService(db_session=db)
         timeline = []
-        emotions_count = {}
+        emotions_count: dict = {}
         frame_count = 0
-        
+        faces_total = 0
+        faces_with_geometry = 0
+        frames_failed = 0
+        last_error: Optional[str] = None
+
         tracker = FaceTracker(max_disappeared=45, max_distance=400)
 
         with FaceLandmarkDetector(model_path=settings.FACE_LANDMARKER_PATH, num_faces=10) as detector:
@@ -165,24 +256,20 @@ async def process_video(
 
                 try:
                     faces = detector.process_frame_multi(rgb_img, target_size=(224, 224))
-                    
+
                     current_frame_faces = []
                     if faces:
                         for face_res in faces:
                             x, y, w, h = face_res.bounding_box
-                            center_x = x + w / 2
-                            center_y = y + h / 2
-                            
-                            mimic_features = extract_geometric_features(
-                                landmarks_norm=face_res.landmarks_normalized,
-                                blendshapes=face_res.blendshapes,
+                            # None if landmarks are unavailable; the model then uses its visual head
+                            geom_vec = geometry_vector_or_none(
+                                face_res.landmarks_normalized, face_res.blendshapes
                             )
-                            
                             current_frame_faces.append({
                                 "face_res": face_res,
-                                "center": np.array([center_x, center_y]),
-                                "vector": mimic_features.feature_vector,
-                                "bbox": [x, y, w, h]
+                                "center": np.array([x + w / 2, y + h / 2]),
+                                "vector": geom_vec,
+                                "bbox": [x, y, w, h],
                             })
 
                     frame_assigned_faces = tracker.update(rgb_img, current_frame_faces)
@@ -192,28 +279,32 @@ async def process_video(
                         if mode == "single" and face_id != target_face_id:
                             continue
 
-                        face_res = curr["face_res"]
-                        preprocessed = preprocess_camera_face(face_res.aligned_face, color_order="RGB")
-                        
+                        preprocessed = preprocess_camera_face(curr["face_res"].aligned_face, color_order="RGB")
                         prediction = service.predictor.predict(
                             face_image=preprocessed.image,
                             geom_vector=curr["vector"],
+                            use_tta=use_tta,
+                            mode=inference_mode,
                         )
+
+                        faces_total += 1
+                        if prediction.geometry_available:
+                            faces_with_geometry += 1
 
                         dom_emotion = prediction.dominant_emotion
                         emotions_count[dom_emotion] = emotions_count.get(dom_emotion, 0) + 1
-
-                        safe_bbox = [int(v) for v in curr["bbox"]]
-                        safe_probs = {str(k): float(v) for k, v in prediction.probabilities.items()} if prediction.probabilities else {}
 
                         frame_faces_data.append({
                             "face_id": int(face_id),
                             "dominant_emotion": str(dom_emotion),
                             "confidence": round(float(prediction.confidence), 2),
+                            "margin": round(float(prediction.margin), 2),
                             "valence": float(prediction.valence),
                             "arousal": float(prediction.arousal),
-                            "probabilities": safe_probs,
-                            "bounding_box": safe_bbox,
+                            "valence_arousal_is_heuristic": True,
+                            "geometry_available": bool(prediction.geometry_available),
+                            "probabilities": {str(k): float(v) for k, v in prediction.probabilities.items()},
+                            "bounding_box": [int(v) for v in curr["bbox"]],
                         })
 
                     if frame_faces_data:
@@ -224,12 +315,19 @@ async def process_video(
                         })
 
                 except Exception as exc:
-                    print(f"Error on frame {frame_count}: {exc}")
-                    continue
+                    # A failing frame should not stop the video, but it must be visible in the response
+                    frames_failed += 1
+                    last_error = str(exc)
+                    logger.warning("Error on frame %d in video '%s': %s", frame_count, file.filename, exc)
 
         cap.release()
 
         if not timeline:
+            if frames_failed > 0:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=f"Analysis failed on {frames_failed} frame(s). Last error: {last_error}",
+                )
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="No matching faces detected in the provided video for this target ID.",
@@ -242,15 +340,27 @@ async def process_video(
             "video_name": file.filename,
             "mode": mode,
             "target_face_id": int(target_face_id),
-            "is_public": is_public,
+            "use_tta": use_tta,
+            "inference_mode": inference_mode,
             "summary": {
                 "total_frames_analyzed": len(timeline),
+                "frames_failed": frames_failed,
                 "dominant_emotion": str(dominant_emotion),
                 "emotions_distribution": {str(k): int(v) for k, v in emotions_count.items()},
+                "faces_analyzed": faces_total,
+                "faces_with_geometry": faces_with_geometry,
             },
             "timeline": timeline,
         }
 
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Unexpected error in /video for file '%s'", file.filename)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(exc),
+        ) from exc
     finally:
         if os.path.exists(temp_video_path):
             os.remove(temp_video_path)
@@ -300,6 +410,7 @@ async def preprocess_image(file: UploadFile = File(...)):
     except HTTPException:
         raise
     except Exception as exc:
+        logger.exception("Unexpected error in /preprocess for file '%s'", file.filename)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(exc),
@@ -308,6 +419,7 @@ async def preprocess_image(file: UploadFile = File(...)):
 
 @router.post("/landmarks")
 async def extract_landmarks(file: UploadFile = File(...)):
+    """Diagnostic endpoint: returns landmark counts only (no coordinates)."""
     try:
         contents = await file.read()
         nparr = np.frombuffer(contents, np.uint8)
@@ -337,6 +449,7 @@ async def extract_landmarks(file: UploadFile = File(...)):
     except HTTPException:
         raise
     except Exception as exc:
+        logger.exception("Unexpected error in /landmarks for file '%s'", file.filename)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(exc),
@@ -345,10 +458,11 @@ async def extract_landmarks(file: UploadFile = File(...)):
 
 @router.post("/detect-faces")
 async def detect_video_faces(file: UploadFile = File(...)):
-    if not file.filename or not file.filename.lower().endswith((".mp4", ".mov", ".avi")):
+    """Lists face IDs found in the first seconds of a video. Uses the same sampling and tracker as /video."""
+    if not file.filename or not file.filename.lower().endswith(VIDEO_EXTENSIONS):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unsupported video format. Please upload MP4, MOV, or AVI.",
+            detail="Unsupported video format. Please upload MP4, MOV, AVI, or MKV.",
         )
 
     with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(file.filename)[1]) as temp_file:
@@ -364,14 +478,16 @@ async def detect_video_faces(file: UploadFile = File(...)):
             )
 
         fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-        frame_skip = max(1, int(fps))
-        detected_faces_info = {}
+        # Same sampling as /video, so that the tracker assigns the same IDs
+        frame_skip = max(1, int(fps / VIDEO_SAMPLES_PER_SECOND))
+        scan_limit = fps * DETECT_SCAN_SECONDS
+
+        detected_faces_info: dict = {}
         frame_count = 0
-        
         tracker = FaceTracker(max_disappeared=45, max_distance=400)
 
         with FaceLandmarkDetector(model_path=settings.FACE_LANDMARKER_PATH, num_faces=10) as detector:
-            while cap.isOpened() and frame_count < fps * 15: 
+            while cap.isOpened() and frame_count < scan_limit:
                 ret, frame = cap.read()
                 if not ret:
                     break
@@ -383,17 +499,14 @@ async def detect_video_faces(file: UploadFile = File(...)):
                 rgb_img = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 try:
                     faces = detector.process_frame_multi(rgb_img, target_size=(224, 224))
-                    
+
                     current_frame_faces = []
-                    if faces:
-                        for face_res in faces:
-                            x, y, w, h = face_res.bounding_box
-                            center_x = x + w / 2
-                            center_y = y + h / 2
-                            current_frame_faces.append({
-                                "center": np.array([center_x, center_y]),
-                                "bbox": [int(v) for v in face_res.bounding_box]
-                            })
+                    for face_res in faces or []:
+                        x, y, w, h = face_res.bounding_box
+                        current_frame_faces.append({
+                            "center": np.array([x + w / 2, y + h / 2]),
+                            "bbox": [int(v) for v in face_res.bounding_box],
+                        })
 
                     frame_assigned_faces = tracker.update(rgb_img, current_frame_faces)
 
@@ -401,19 +514,28 @@ async def detect_video_faces(file: UploadFile = File(...)):
                         if face_id not in detected_faces_info:
                             detected_faces_info[face_id] = {
                                 "face_id": int(face_id),
-                                "sample_bbox": curr["bbox"]
+                                "sample_bbox": curr["bbox"],
                             }
-                            
-                except Exception:
-                    continue
+
+                except Exception as exc:
+                    logger.warning("Error detecting faces on frame %d in '%s': %s", frame_count, file.filename, exc)
 
         cap.release()
 
         return {
             "status": "success",
-            "available_faces": list(detected_faces_info.values())
+            "scanned_seconds": DETECT_SCAN_SECONDS,
+            "available_faces": list(detected_faces_info.values()),
         }
 
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Unexpected error in /detect-faces for file '%s'", file.filename)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(exc),
+        ) from exc
     finally:
         if os.path.exists(temp_video_path):
             os.remove(temp_video_path)
